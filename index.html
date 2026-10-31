@@ -11,7 +11,36 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Medicare Questions Answered | Bryant Waldron Insurance | Richmond, Sugar Land & Houston Area, TX</title>
+<meta name="description" content="Free, no-obligation Medicare help from Bryant Waldron, a licensed independent agent in Richmond, TX. Medicare Advantage reviews, turning 65, and Medicare + Medicaid (D-SNP) help for Fort Bend County, Sugar Land and Greater Houston.">
 <link rel="canonical" href="https://bwaldron-insurance.com/">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "InsuranceAgency",
+  "name": "Bryant Waldron Insurance",
+  "url": "https://bwaldron-insurance.com/",
+  "telephone": "+1-346-226-7214",
+  "email": "bryant@bwaldron-insurance.com",
+  "address": {
+    "@type": "PostalAddress",
+    "addressLocality": "Richmond",
+    "addressRegion": "TX",
+    "addressCountry": "US"
+  },
+  "areaServed": [
+    {"@type": "City", "name": "Richmond, TX"},
+    {"@type": "City", "name": "Rosenberg, TX"},
+    {"@type": "City", "name": "Sugar Land, TX"},
+    {"@type": "City", "name": "Katy, TX"},
+    {"@type": "City", "name": "Missouri City, TX"},
+    {"@type": "City", "name": "Fulshear, TX"},
+    {"@type": "AdministrativeArea", "name": "Fort Bend County, TX"},
+    {"@type": "City", "name": "Houston, TX"}
+  ],
+  "knowsAbout": ["Medicare Advantage", "Medicare Supplement", "Medicare Part D", "Dual Eligible Special Needs Plans", "Turning 65 Medicare enrollment"],
+  "founder": {"@type": "Person", "name": "Bryant Waldron"}
+}
+</script>
 <style>
   :root{
     --navy: #0F2A4A;
@@ -186,6 +215,7 @@
     color:var(--ink-soft);
     line-height:1.4;
   }
+  .aep-note{background:#FFF6DF;border-left:4px solid var(--gold);padding:10px 12px;border-radius:4px;font-family:'Segoe UI', Arial, sans-serif;font-size:.92rem;color:var(--ink);margin:0 0 14px 0;}
   button.cta{
     width:100%;
     background:var(--gold);
@@ -360,6 +390,7 @@
     <div class="form-card" id="leadForm">
       <h2>Request your free Medicare guide &amp; call</h2>
       <p class="sub">Fill this out and Bryant will personally reach out — usually the same day.</p>
+      <p class="aep-note" id="aepNote">Annual Enrollment ends <strong>December 7</strong>. Already have a plan? Ask for a free 2027 plan review.</p>
 
       <div data-fs-success class="success-msg" id="successMsg">
         Thank you — your request has been received. Bryant will reach out at your preferred time to answer your Medicare questions.
@@ -368,6 +399,8 @@
       <form id="medicareForm">
         <input type="text" name="_gotcha" style="display:none" tabindex="-1" autocomplete="off">
         <input type="hidden" name="_subject" value="New Medicare lead from website">
+        <input type="hidden" name="source_page" id="sourcePage" value="">
+        <input type="hidden" name="campaign" id="campaign" value="">
 
         <label for="name">Full name</label>
         <input type="text" id="name" name="name" data-fs-field required>
@@ -381,10 +414,24 @@
         <input type="email" id="email" name="email" data-fs-field>
         <span class="field-error" data-fs-error="email"></span>
 
+        <label for="zip">ZIP code</label>
+        <input type="text" id="zip" name="zip" inputmode="numeric" pattern="[0-9]{5}" maxlength="5" autocomplete="postal-code" data-fs-field>
+        <span class="field-error" data-fs-error="zip"></span>
+
+        <label for="situation">Which best describes you?</label>
+        <select id="situation" name="situation" data-fs-field>
+          <option value="Plan review">Review my current plan for 2027</option>
+          <option value="Turning 65">Turning 65 / new to Medicare</option>
+          <option value="Medicare + Medicaid">Have Medicare + Medicaid</option>
+          <option value="Losing employer coverage">Retiring / losing work coverage</option>
+          <option value="Other question">Something else</option>
+        </select>
+
         <label for="timing">When do you need help?</label>
         <select id="timing" name="timing" data-fs-field>
-          <option value="Call Now">Call me now &mdash; I have a question today</option>
-          <option value="Planning for AEP">Just planning ahead for AEP (Oct 15 &ndash; Dec 7)</option>
+          <option value="Call Now">Today, please</option>
+          <option value="This week">This week</option>
+          <option value="Planning ahead">Just planning ahead</option>
         </select>
 
         <label for="besttime">Best time to call</label>
@@ -528,6 +575,21 @@
 <script src="https://unpkg.com/@formspree/ajax@1" defer></script>
 <script>
   (function () {
+    // Tag each lead with the page and campaign it came from.
+    try {
+      var params = new URLSearchParams(window.location.search);
+      document.getElementById('sourcePage').value = document.referrer || window.location.href;
+      document.getElementById('campaign').value = params.get('utm_campaign') || params.get('utm_source') || params.get('src') || '';
+    } catch (e) {}
+
+    // Show the AEP reminder only during Oct 15 - Dec 7.
+    var now = new Date(), m = now.getMonth(), d = now.getDate();
+    var inAep = (m === 9 && d >= 15) || m === 10 || (m === 11 && d <= 7);
+    var note = document.getElementById('aepNote');
+    if (note && !inAep) note.style.display = 'none';
+  })();
+
+  (function () {
     var pdfUrl = 'https://bwaldron-insurance.com/Understanding_Your_Medicare_Options.pdf';
     var attempts = 0;
     var maxAttempts = 60;
@@ -538,7 +600,15 @@
 
       if (successMsg && window.getComputedStyle(successMsg).display !== 'none') {
         clearInterval(checkInterval);
-        window.location.href = pdfUrl;
+        var done = false;
+        var go = function () { if (done) return; done = true; window.location.href = pdfUrl; };
+        if (typeof gtag === 'function') {
+          var situation = (document.getElementById('situation') || {}).value || '';
+          gtag('event', 'generate_lead', { lead_type: situation, event_callback: go, event_timeout: 1500 });
+          setTimeout(go, 1600);
+        } else {
+          go();
+        }
       }
 
       if (attempts >= maxAttempts) {
