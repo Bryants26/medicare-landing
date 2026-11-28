@@ -178,3 +178,23 @@ footer a{color:#9FB0C0;}
   margin-top:8px;
 }
 
+
+/* Self-hosted vertical video (e.g., cancer/heart attack/stroke page) */
+.video-vertical{
+  max-width:360px;
+  margin:0 auto 28px auto;
+}
+.video-vertical video{
+  display:block;
+  width:100%;
+  height:auto;
+  border-radius:8px;
+  border:1px solid rgba(15,42,74,0.12);
+  background:var(--navy);
+}
+.video-vertical .video-caption{
+  text-align:center;
+  font-size:.85rem;
+  color:var(--ink-soft);
+  margin-top:8px;
+}
