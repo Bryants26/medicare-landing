@@ -50,6 +50,8 @@ const css = `
 .lw-end { background: #B3261E !important; border-color: #B3261E !important; color: #fff !important; }
 #lw-note { font-size: 14px; line-height: 1.45; color: #3b4a5c; margin: 12px 0 0; }
 #lw-msg { font-size: 18px; line-height: 1.45; margin: 0 0 12px; }
+.lw-phone { display: block; text-align: center; font-size: 22px; font-weight: 700; background: #FBF6EA; border: 2px solid #B8912F; border-radius: 12px; padding: 10px; }
+.lw-phone a { color: #0F2A4A; white-space: nowrap; }
 @media (max-width: 600px) {
   #lw-root { right: 10px; bottom: 10px; left: 10px; display: flex; justify-content: flex-end; }
   #lw-panel { width: 100%; }
@@ -172,6 +174,7 @@ async function startCall() {
 
     stage.classList.add('lw-live');
     startTimer(data.maxDuration || 300);
+    showMsg(`<span class="lw-phone">To reach Bryant, call <a href="tel:${PHONE_TEL}">${PHONE_DISPLAY}</a></span>`);
     setControls(`<button type="button" class="lw-secondary" data-lw="mute">Mute my mic</button>
       <button type="button" class="lw-end" data-lw="end">End call</button>`);
 
