@@ -55,10 +55,13 @@ const css = `
 #lw-cb input[type=text], #lw-cb input[type=tel] { width: 100%; font-size: 20px; padding: 10px 12px; margin: 0 0 8px;
   border: 2px solid #0F2A4A; border-radius: 10px; font-family: Arial, sans-serif; }
 #lw-cb label { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; line-height: 1.4; margin: 0 0 10px; }
-#lw-cb label input { width: 22px; height: 22px; flex: none; margin-top: 1px; }
+#lw-cb label input { width: 26px; height: 26px; flex: none; margin-top: 0; cursor: pointer; }
+#lw-cb label { cursor: pointer; font-size: 15px !important; }
 #lw-cb button { width: 100%; font-family: inherit; font-size: 19px; font-weight: 700; padding: 12px; border-radius: 12px;
   background: #0F2A4A; color: #fff; border: 2px solid #0F2A4A; cursor: pointer; }
-#lw-cb-msg { font-size: 17px; margin: 8px 0 0; font-weight: 700; }
+#lw-cb-msg { font-size: 18px; margin: 0 0 10px; font-weight: 700; padding: 8px 10px; border-radius: 8px; background: #fff; }
+#lw-cb label.lw-need { outline: 3px solid #B3261E; outline-offset: 4px; border-radius: 6px; }
+#lw-cb .lw-bad { border-color: #B3261E !important; }
 #lw-cb-msg.lw-err { color: #B3261E; }
 #lw-cb-msg.lw-ok { color: #1E7A3C; }
 .lw-wide { flex-basis: 100% !important; background: #B8912F !important; border-color: #B8912F !important; color: #0F2A4A !important; }
@@ -102,8 +105,8 @@ root.innerHTML = `
         <input type="text" id="lw-name" placeholder="Your first name" autocomplete="given-name" aria-label="Your first name">
         <input type="tel" id="lw-phone" placeholder="Your phone number" autocomplete="tel" inputmode="tel" aria-label="Your phone number">
         <label><input type="checkbox" id="lw-ok"> I agree that Bryant Waldron, a licensed insurance agent, may call or text me about insurance. No obligation.</label>
-        <button type="submit">Send to Bryant</button>
         <p id="lw-cb-msg" hidden></p>
+        <button type="submit">Send to Bryant</button>
       </form>
       <div id="lw-controls"></div>
       <p id="lw-note">Laura is an AI virtual assistant, not a licensed agent. She gives general information only.
@@ -129,15 +132,26 @@ const cbForm = $('lw-cb');
 const cbMsg = $('lw-cb-msg');
 let cbSent = false;
 function showCallback(show) { cbForm.classList.toggle('lw-show', !!show && !cbSent); }
-function cbNote(text, good) { cbMsg.hidden = !text; cbMsg.textContent = text || ''; cbMsg.className = good ? 'lw-ok' : 'lw-err'; }
+function cbNote(text, good) {
+  cbMsg.hidden = !text; cbMsg.textContent = text || ''; cbMsg.className = good ? 'lw-ok' : 'lw-err';
+  if (text) cbMsg.scrollIntoView({ block: 'center', behavior: 'smooth' });
+}
+function cbMark() {
+  $('lw-name').classList.toggle('lw-bad', !$('lw-name').value.trim());
+  $('lw-phone').classList.toggle('lw-bad', $('lw-phone').value.replace(/\D/g, '').length < 10);
+  cbForm.querySelector('label').classList.toggle('lw-need', !$('lw-ok').checked);
+}
+cbForm.addEventListener('input', cbMark);
+cbForm.addEventListener('change', cbMark);
 cbForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   const name = $('lw-name').value.trim();
   const phone = $('lw-phone').value.trim();
   const digits = phone.replace(/\D/g, '');
+  cbMark();
   if (!name) return cbNote('Please type your first name.');
   if (digits.length < 10) return cbNote('Please type your full 10-digit phone number.');
-  if (!$('lw-ok').checked) return cbNote('Please check the box so Bryant may call you.');
+  if (!$('lw-ok').checked) return cbNote('Please check the box (outlined in red) so Bryant may call you.');
   cbNote('Sending…', true);
   try {
     const r = await fetch(FORMSPREE_URL, {
@@ -148,6 +162,7 @@ cbForm.addEventListener('submit', async (e) => {
     if (!r.ok) throw new Error('Formspree ' + r.status);
     cbSent = true;
     cbForm.querySelectorAll('input, button').forEach((el) => { el.disabled = true; });
+    const sendBtn = cbForm.querySelector('button'); sendBtn.textContent = 'Sent to Bryant ✓'; sendBtn.style.background = '#1E7A3C'; sendBtn.style.borderColor = '#1E7A3C';
     cbNote('Thank you, ' + name + '! Bryant will call you soon.', true);
   } catch (err) {
     console.warn('[Laura callback]', err);
@@ -257,11 +272,12 @@ async function startCall() {
     });
     session.on(AvatarEvent.AvatarSpeechEnded, () => {
       clearTimeout(micTimer);
+      // Turn the mic back on almost right away, so quick answers like "yes" or "no" are heard.
       micTimer = setTimeout(() => {
         if (!session) return;
         if (!userMuted) { session.mic.enable(); setTurn('Your turn — Laura is listening', true); }
         else setTurn('Your mic is muted');
-      }, 1200);
+      }, 250);
     });
     session.on(AvatarEvent.MicPermissionChanged, (state) => {
       if (state === 'denied') {
