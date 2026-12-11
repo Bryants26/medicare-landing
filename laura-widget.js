@@ -262,21 +262,18 @@ async function startCall() {
       <button type="button" class="lw-end" data-lw="end">End call</button>`);
 
     session.on(AvatarEvent.AvatarVideoReady, () => { video.play().catch(() => {}); });
-    // Pause the visitor's mic while Laura talks, so her own voice coming out of the
-    // speakers doesn't count as an interruption and cut her off mid-sentence.
+    // Show whose turn it is. The visitor's mic stays on the whole call
+    // (the browser's echo cancellation keeps Laura's own voice out).
     setTurn('Laura is getting ready…');
     session.on(AvatarEvent.AvatarSpeechStarted, () => {
       clearTimeout(micTimer);
-      if (session && !userMuted) session.mic.disable();
-      setTurn('Laura is speaking…');
+      setTurn(userMuted ? 'Your mic is muted' : 'Laura is speaking…');
     });
     session.on(AvatarEvent.AvatarSpeechEnded, () => {
       clearTimeout(micTimer);
-      // Turn the mic back on almost right away, so quick answers like "yes" or "no" are heard.
       micTimer = setTimeout(() => {
         if (!session) return;
-        if (!userMuted) { session.mic.enable(); setTurn('Your turn — Laura is listening', true); }
-        else setTurn('Your mic is muted');
+        setTurn(userMuted ? 'Your mic is muted' : 'Your turn — Laura is listening', !userMuted);
       }, 250);
     });
     session.on(AvatarEvent.MicPermissionChanged, (state) => {
