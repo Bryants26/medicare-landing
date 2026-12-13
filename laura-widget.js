@@ -22,7 +22,7 @@ const css = `
 #lw-launch img { width: 76px; height: 76px; border-radius: 50%; object-fit: cover;
   border: 2px solid #fff; display: block; }
 #lw-launch .lw-sub { display: block; font-size: 14px; font-weight: 400; color: #E8D6A8; margin-top: 2px; }
-#lw-panel { display: none; width: min(560px, calc(100vw - 40px)); max-height: calc(100vh - 40px); overflow-y: auto; background: #fff;
+#lw-panel { display: none; width: min(560px, calc(100vw - 40px)); max-height: calc(100vh - 40px); max-height: calc(100dvh - 40px); overflow-y: auto; overscroll-behavior: contain; background: #fff;
   border-radius: 18px; overflow: hidden; border: 3px solid #0F2A4A;
   box-shadow: 0 16px 48px rgba(15,42,74,.4); }
 #lw-root.lw-open #lw-panel { display: block; }
@@ -41,7 +41,8 @@ const css = `
 #lw-status { position: absolute; left: 0; right: 0; bottom: 0; padding: 12px 16px;
   background: linear-gradient(transparent, rgba(15,42,74,.9)); color: #fff; font-size: 19px; }
 #lw-stage.lw-live #lw-status { display: none; }
-#lw-body { padding: 14px 18px 16px; }
+#lw-body { padding: 14px 18px 16px; display: flex; flex-direction: column; }
+#lw-turn { order: 0; } #lw-msg { order: 1; } #lw-controls { order: 2; } #lw-cb { order: 3; margin-top: 12px; } #lw-note { order: 4; }
 #lw-controls { display: flex; gap: 10px; flex-wrap: wrap; }
 #lw-controls button, #lw-controls a { flex: 1 1 140px; font-family: inherit; font-size: 19px;
   font-weight: 700; padding: 14px 12px; border-radius: 12px; cursor: pointer; text-align: center;
@@ -49,7 +50,7 @@ const css = `
 .lw-primary { background: #0F2A4A; color: #fff; }
 .lw-secondary { background: #fff; color: #0F2A4A; }
 .lw-end { background: #B3261E !important; border-color: #B3261E !important; color: #fff !important; }
-#lw-cb { display: none; background: #FBF6EA; border: 2px solid #B8912F; border-radius: 12px; padding: 12px; margin: 0 0 12px; }
+#lw-cb { display: none; background: #FBF6EA; border: 2px solid #B8912F; border-radius: 12px; padding: 12px; margin: 0; }
 #lw-cb.lw-show { display: block; }
 #lw-cb .lw-cb-title { font-size: 20px; font-weight: 700; margin: 0 0 8px; }
 #lw-cb input[type=text], #lw-cb input[type=tel] { width: 100%; font-size: 20px; padding: 10px 12px; margin: 0 0 8px;
@@ -72,8 +73,20 @@ const css = `
 .lw-phone { display: block; text-align: center; font-size: 22px; font-weight: 700; background: #FBF6EA; border: 2px solid #B8912F; border-radius: 12px; padding: 10px; }
 .lw-phone a { color: #0F2A4A; white-space: nowrap; }
 @media (max-width: 600px) {
-  #lw-root { right: 10px; bottom: 10px; left: 10px; display: flex; justify-content: flex-end; }
-  #lw-panel { width: 100%; }
+  #lw-root { right: 8px; left: 8px; bottom: 8px; bottom: max(8px, env(safe-area-inset-bottom)); display: flex; justify-content: flex-end; }
+  #lw-panel { width: 100%; max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); }
+  #lw-stage { aspect-ratio: auto; height: 30vh; height: 30dvh; min-height: 150px; }
+  #lw-head { padding: 6px 10px 6px 14px; }
+  #lw-body { padding: 10px 12px 12px; }
+  #lw-turn { font-size: 17px; margin-bottom: 8px; }
+  .lw-phone { font-size: 19px !important; padding: 8px !important; }
+  #lw-msg { margin-bottom: 8px; }
+  #lw-note { font-size: 12.5px; margin-top: 8px; }
+  #lw-root.lw-cbopen #lw-stage { height: 16vh; height: 16dvh; min-height: 84px; }
+  #lw-root.lw-cbopen #lw-note { display: none; }
+  #lw-root.lw-cbopen #lw-turn { margin-bottom: 4px; }
+  #lw-root.lw-typing #lw-stage, #lw-root.lw-typing #lw-msg, #lw-root.lw-typing #lw-controls, #lw-root.lw-typing #lw-turn { display: none; }
+  #lw-root.lw-typing #lw-cb { margin-top: 0; }
   #lw-launch { font-size: 18px; padding-right: 20px; }
   #lw-launch img { width: 60px; height: 60px; }
   #lw-controls button, #lw-controls a { font-size: 17px; white-space: nowrap; flex-basis: 45%; }
@@ -127,11 +140,40 @@ const timerEl = $('lw-timer');
 const msgEl = $('lw-msg');
 const controls = $('lw-controls');
 const video = $('lw-video');
+const panel = $('lw-panel');
 const turnEl = $('lw-turn');
 const cbForm = $('lw-cb');
 const cbMsg = $('lw-cb-msg');
 let cbSent = false;
-function showCallback(show) { cbForm.classList.toggle('lw-show', !!show && !cbSent); }
+function showCallback(show) {
+  const on = !!show && !cbSent;
+  cbForm.classList.toggle('lw-show', on);
+  root.classList.toggle('lw-cbopen', on);
+}
+// Keep the panel above the on-screen keyboard (Android/iPhone) and the focused box in view.
+function fitToScreen() {
+  const vv = window.visualViewport;
+  if (!vv || window.innerWidth > 600) { root.style.bottom = ''; panel.style.maxHeight = ''; root.classList.remove('lw-typing'); return; }
+  const hidden = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+  root.style.bottom = (hidden + 8) + 'px';
+  panel.style.maxHeight = (vv.height - 16) + 'px';
+  // While the keyboard is open and the visitor is typing in the callback box, show only the box
+  // (the call keeps running). As soon as the keyboard closes, everything comes back.
+  fullHeight = Math.max(fullHeight, window.innerHeight, vv.height);
+  const el = document.activeElement;
+  const typing = cbForm.contains(el) && vv.height < fullHeight * 0.75;
+  root.classList.toggle('lw-typing', typing);
+  if (typing) el.scrollIntoView({ block: 'center' });
+}
+let fullHeight = 0;
+cbForm.addEventListener('focusout', () => setTimeout(fitToScreen, 150));
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', fitToScreen);
+  window.visualViewport.addEventListener('scroll', fitToScreen);
+}
+cbForm.addEventListener('focusin', (e) => {
+  setTimeout(() => { fitToScreen(); e.target.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 300);
+});
 function cbNote(text, good) {
   cbMsg.hidden = !text; cbMsg.textContent = text || ''; cbMsg.className = good ? 'lw-ok' : 'lw-err';
   if (text) cbMsg.scrollIntoView({ block: 'center', behavior: 'smooth' });
@@ -216,7 +258,7 @@ function showEnded(reason) {
   setStatus('Call ended');
   showMsg(reason || `Thank you for talking with Laura! To speak with Bryant Waldron, a licensed agent, call
     <strong>${PHONE_DISPLAY}</strong> or request a callback.`);
-  setControls(`${contactButtons()}
+  setControls(`<a class="lw-primary" href="tel:${PHONE_TEL}">Call ${PHONE_DISPLAY}</a>
     <button type="button" class="lw-secondary" data-lw="again">Talk with Laura again</button>`);
   showCallback(true);
   session = null;
@@ -311,7 +353,7 @@ root.addEventListener('click', async (e) => {
     return;
   }
   const action = btn.dataset.lw;
-  if (action === 'cb') { showCallback(true); btn.remove(); setTimeout(() => $('lw-name').focus(), 50); return; }
+  if (action === 'cb') { showCallback(true); btn.remove(); setTimeout(() => { cbForm.scrollIntoView({ block: 'start', behavior: 'smooth' }); $('lw-name').focus(); }, 80); return; }
   if (action === 'end') return endCall();
   if (action === 'again') return startCall();
   if (action === 'cancel') { busy = false; if (session) return endCall(); return showEnded(); }
