@@ -539,7 +539,23 @@
 
       if (successMsg && window.getComputedStyle(successMsg).display !== 'none') {
         clearInterval(checkInterval);
-        window.location.href = pdfUrl;
+        var redirected = false;
+        function goToGuide() {
+          if (redirected) return;
+          redirected = true;
+          window.location.href = pdfUrl;
+        }
+        // Record the lead in GA4 (no personal info sent), then open the guide.
+        if (typeof gtag === 'function') {
+          gtag('event', 'generate_lead', {
+            form_id: 'medicareForm',
+            form_name: 'Medicare guide request',
+            event_callback: goToGuide
+          });
+          setTimeout(goToGuide, 1000); // fallback if the event callback never fires
+        } else {
+          goToGuide();
+        }
       }
 
       if (attempts >= maxAttempts) {
