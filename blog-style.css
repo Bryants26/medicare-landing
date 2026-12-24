@@ -198,3 +198,23 @@ footer a{color:#9FB0C0;}
   color:var(--ink-soft);
   margin-top:8px;
 }
+
+/* Self-hosted landscape video (e.g., turning 65 page) */
+.video-landscape{
+  max-width:640px;
+  margin:0 auto 28px auto;
+}
+.video-landscape video{
+  display:block;
+  width:100%;
+  height:auto;
+  border-radius:8px;
+  border:1px solid rgba(15,42,74,0.12);
+  background:var(--navy);
+}
+.video-landscape .video-caption{
+  text-align:center;
+  font-size:.85rem;
+  color:var(--ink-soft);
+  margin-top:8px;
+}
